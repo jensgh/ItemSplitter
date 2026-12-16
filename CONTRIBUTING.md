@@ -44,7 +44,9 @@ If you use r2modman, copy the DLL into your profile's `BepInEx/plugins/ItemSplit
 
 1. Bump `versionNumber` in `thunderstore.toml`, `<Version>` in the `.csproj`, and `PluginVersion` in `Plugin.cs`.
 2. Move the "Unreleased" changelog entries under the new version.
-3. Tag and push: `git tag v0.2.0 && git push --tags`.
-
-The Release workflow builds the zip, creates a GitHub release and publishes to Thunderstore
-when the `THUNDERSTORE_TOKEN` repository secret is set.
+3. Tag and push: `git tag -a v0.2.0 -m v0.2.0 && git push origin v0.2.0`.
+   The Release workflow builds the zip and creates a GitHub **pre-release**. Nothing goes to Thunderstore yet.
+4. Test the zip (r2modman: Settings > Import local mod).
+5. On GitHub, edit the release, untick "Set as a pre-release" and save. The
+   "Publish to Thunderstore" workflow then publishes that zip. It needs the
+   `THUNDERSTORE_TOKEN` repository secret. You can also run that workflow by hand for a tag.

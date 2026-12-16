@@ -1,14 +1,16 @@
 name: Release
 
-# Push a tag like v0.2.0 to build, package, create a GitHub release and
-# (if the THUNDERSTORE_TOKEN secret is set) publish to Thunderstore / r2modman.
+# Push a tag like v0.2.0 to build, package and create a GitHub *pre-release*.
+# Nothing is published to Thunderstore here. Test the zip, then mark the release
+# as a full release on GitHub (untick "Set as a pre-release") to trigger the
+# "Publish to Thunderstore" workflow.
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing tag to (re)release, e.g. v0.1.0"
+        description: "Existing tag to rebuild, e.g. v0.1.0"
         required: true
 
 permissions:
@@ -19,7 +21,6 @@ jobs:
     runs-on: ubuntu-latest
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
-      TCLI_AUTH_TOKEN: ${{ secrets.THUNDERSTORE_TOKEN }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -41,20 +42,12 @@ jobs:
       - name: Package
         run: tcli build --package-version ${{ steps.v.outputs.version }}
 
-      - name: GitHub release
+      - name: GitHub pre-release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/*.zip --clobber
           else
-            gh release create "$TAG" dist/*.zip --title "$TAG" --notes-file CHANGELOG.md
+            gh release create "$TAG" dist/*.zip --title "$TAG" --notes-file CHANGELOG.md --prerelease
           fi
-
-      - name: Publish to Thunderstore
-        if: env.TCLI_AUTH_TOKEN != ''
-        run: tcli publish --file dist/*.zip
-
-      - name: Thunderstore skipped
-        if: env.TCLI_AUTH_TOKEN == ''
-        run: echo "::warning::THUNDERSTORE_TOKEN secret not set; skipped Thunderstore publish"

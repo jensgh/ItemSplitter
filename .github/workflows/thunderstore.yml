@@ -1,0 +1,46 @@
+name: Publish to Thunderstore
+
+# Runs when a GitHub release is marked as a full release (not a pre-release),
+# or manually for a given tag. Publishes the zip attached to that release.
+on:
+  release:
+    types: [released]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish, e.g. v0.1.0"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+      TCLI_AUTH_TOKEN: ${{ secrets.THUNDERSTORE_TOKEN }}
+    steps:
+      - name: Check token
+        if: env.TCLI_AUTH_TOKEN == ''
+        run: |
+          echo "::error::THUNDERSTORE_TOKEN secret is not set"
+          exit 1
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Download release zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "$TAG" --pattern "*.zip" --dir dist
+
+      - name: Install tcli
+        run: dotnet tool install -g tcli
+
+      - name: Publish
+        run: tcli publish --file dist/*.zip
