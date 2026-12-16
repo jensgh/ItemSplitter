@@ -10,31 +10,32 @@
   </PropertyGroup>
 
   <!--
-    Optional: create Environment.props (git-ignored, see Environment.props.example)
-    with your Valheim install path to compile against the real, current game
-    assemblies and auto-copy the DLL into BepInEx/plugins.
+    The mod is compiled against the real, current game assemblies.
+    Set ValheimDir in Environment.props (git-ignored, see Environment.props.example)
+    or pass -p:ValheimDir=... It can point at the game or at the free Valheim
+    dedicated server (Steam app 896660), which CI uses.
   -->
   <Import Project="$(MSBuildThisFileDirectory)../../Environment.props" Condition="Exists('$(MSBuildThisFileDirectory)../../Environment.props')" />
 
   <PropertyGroup>
-    <ManagedDir>$(ValheimDir)/valheim_Data/Managed</ManagedDir>
-    <UseLocalValheim Condition="'$(ValheimDir)' != '' And Exists('$(ManagedDir)/assembly_valheim.dll')">true</UseLocalValheim>
+    <ManagedDir Condition="Exists('$(ValheimDir)/valheim_Data/Managed/assembly_valheim.dll')">$(ValheimDir)/valheim_Data/Managed</ManagedDir>
+    <ManagedDir Condition="'$(ManagedDir)' == '' And Exists('$(ValheimDir)/valheim_server_Data/Managed/assembly_valheim.dll')">$(ValheimDir)/valheim_server_Data/Managed</ManagedDir>
+    <IsGameInstall Condition="Exists('$(ValheimDir)/valheim_Data/Managed/assembly_valheim.dll')">true</IsGameInstall>
   </PropertyGroup>
+
+  <Target Name="CheckValheimDir" BeforeTargets="ResolveAssemblyReferences;CoreCompile">
+    <Error Condition="'$(ManagedDir)' == ''"
+           Text="Valheim assemblies not found. Set ValheimDir to your Valheim (or Valheim dedicated server) folder in Environment.props, or pass -p:ValheimDir=... (currently: '$(ValheimDir)'). See CONTRIBUTING.md." />
+  </Target>
 
   <ItemGroup>
     <PackageReference Include="BepInEx.Core" Version="5.4.21" />
     <PackageReference Include="UnityEngine.Modules" Version="2022.3.17" IncludeAssets="compile" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
-  </ItemGroup>
-
-  <!-- Default / CI: publicized reference assemblies from the BepInEx NuGet feed -->
-  <ItemGroup Condition="'$(UseLocalValheim)' != 'true'">
-    <PackageReference Include="Valheim.GameLibs" Version="0.202.14-r.0" IncludeAssets="compile" />
-  </ItemGroup>
-
-  <!-- Local: real game assemblies, publicized at build time -->
-  <ItemGroup Condition="'$(UseLocalValheim)' == 'true'">
     <PackageReference Include="BepInEx.AssemblyPublicizer.MSBuild" Version="0.4.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Reference Include="assembly_valheim" Publicize="true">
       <HintPath>$(ManagedDir)/assembly_valheim.dll</HintPath>
       <Private>false</Private>
@@ -47,13 +48,14 @@
       <HintPath>$(ManagedDir)/assembly_utils.dll</HintPath>
       <Private>false</Private>
     </Reference>
-    <Reference Include="UnityEngine.UI">
+    <Reference Include="UnityEngine.UI" Condition="Exists('$(ManagedDir)/UnityEngine.UI.dll')">
       <HintPath>$(ManagedDir)/UnityEngine.UI.dll</HintPath>
       <Private>false</Private>
     </Reference>
   </ItemGroup>
 
-  <Target Name="CopyToPlugins" AfterTargets="Build" Condition="'$(UseLocalValheim)' == 'true'">
+  <!-- When building against a real game install, copy the DLL into its BepInEx/plugins folder. -->
+  <Target Name="CopyToPlugins" AfterTargets="Build" Condition="'$(IsGameInstall)' == 'true' And Exists('$(ValheimDir)/BepInEx')">
     <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ValheimDir)/BepInEx/plugins/ItemSplitter" />
   </Target>
 

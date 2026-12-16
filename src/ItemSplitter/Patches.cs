@@ -2,14 +2,18 @@ using HarmonyLib;
 
 namespace ItemSplitter
 {
-    [HarmonyPatch(typeof(InventoryGrid), nameof(InventoryGrid.OnRightClick))]
-    internal static class InventoryGrid_OnRightClick_Patch
+    // Valheim handles inventory clicks on mouse-down: InventoryGrid.OnRightDown / OnLeftDown
+    // (both private). Names are strings because the old reference package used in CI does not
+    // have these methods.
+
+    [HarmonyPatch(typeof(InventoryGrid), "OnRightDown")]
+    internal static class InventoryGrid_OnRightDown_Patch
     {
         private static bool Prefix(InventoryGrid __instance, UIInputHandler element)
         {
             if (!Plugin.Enabled.Value) return true;
 
-            // While the split menu is open, the grid ignores clicks.
+            // While the menu is open, the grid ignores clicks.
             if (Plugin.Menu.IsOpen) return false;
 
             if (!InputHelper.ModifiersHeld()) return true;
@@ -29,8 +33,8 @@ namespace ItemSplitter
         }
     }
 
-    [HarmonyPatch(typeof(InventoryGrid), nameof(InventoryGrid.OnLeftClick))]
-    internal static class InventoryGrid_OnLeftClick_Patch
+    [HarmonyPatch(typeof(InventoryGrid), "OnLeftDown")]
+    internal static class InventoryGrid_OnLeftDown_Patch
     {
         private static bool Prefix() => !Plugin.Menu.IsOpen;
     }

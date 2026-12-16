@@ -10,16 +10,21 @@ You need the [.NET SDK](https://dotnet.microsoft.com/download) 8 or newer.
 dotnet build src/ItemSplitter -c Release
 ```
 
-By default the project compiles against the public `Valheim.GameLibs` reference package from the
-BepInEx NuGet feed, so it builds anywhere (including CI) without the game installed. That
-package is from an older Valheim version, so for real testing compile against your own game:
+The mod compiles against the real game assemblies, so the build needs a Valheim folder:
 
 1. Copy `Environment.props.example` to `Environment.props` (git-ignored).
 2. Set `ValheimDir` to your Valheim install folder.
-3. Build. The project then uses your game's assemblies, publicized at build time, and copies
-   `ItemSplitter.dll` into `<ValheimDir>/BepInEx/plugins/ItemSplitter/`.
+3. Build. The game's assemblies are publicized at build time, and `ItemSplitter.dll` is copied into
+   `<ValheimDir>/BepInEx/plugins/ItemSplitter/` if BepInEx is installed there.
 
 If you use r2modman, copy the DLL into your profile's `BepInEx/plugins/ItemSplitter/` folder instead.
+
+Don't own the game on this machine? `ValheimDir` can also point at the free Valheim dedicated server
+(Steam app 896660, `steamcmd +login anonymous +app_update 896660`). CI does exactly that, see
+`.github/actions/valheim-server`.
+
+Many Valheim methods are private and change between game versions. Check the current game's code
+(for example with ILSpy) before relying on one, rather than old guides or other mods.
 
 ## Code layout
 

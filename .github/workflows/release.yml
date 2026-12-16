@@ -33,8 +33,11 @@ jobs:
         id: v
         run: echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
 
+      - id: valheim
+        uses: ./.github/actions/valheim-server
+
       - name: Build
-        run: dotnet build src/ItemSplitter -c Release -p:Version=${{ steps.v.outputs.version }}
+        run: dotnet build src/ItemSplitter -c Release -p:Version=${{ steps.v.outputs.version }} -p:ValheimDir=${{ steps.valheim.outputs.path }}
 
       - name: Install tcli
         run: dotnet tool install -g tcli
