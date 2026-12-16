@@ -19,7 +19,7 @@ namespace ItemSplitter
         internal static ConfigEntry<bool> Enabled;
         internal static ConfigEntry<KeyCode> Modifier1;
         internal static ConfigEntry<KeyCode> Modifier2;
-        internal static ConfigEntry<bool> TakeToHand;
+        internal static ConfigEntry<bool> SplitInPlace;
         internal static ConfigEntry<bool> TakeShareButtonEnabled;
         internal static ConfigEntry<Vector2> TakeShareButtonNudge;
         internal static ConfigEntry<int> MaxSharePeople;
@@ -38,9 +38,9 @@ namespace ItemSplitter
                 "Left/right variants count as the same key. Set to None to not require it.");
             Modifier2 = Config.Bind("Controls", "Modifier2", KeyCode.LeftShift,
                 "Second key to hold while right-clicking an item. Set to None to not require it.");
-            TakeToHand = Config.Bind("Split", "TakeToHand", false,
-                "Split dialog mode. false = split the stack into N stacks. true = pick up 1/N of the stack " +
-                "on the cursor. The mode button in the dialog changes this.");
+            SplitInPlace = Config.Bind("Split", "SplitInPlace", true,
+                "The \"Split into the chest / inventory\" checkbox in the split dialog. true = split the stack " +
+                "into N stacks where it is. false = pick up 1/N of the stack on the cursor. The checkbox changes this.");
 
             TakeShareButtonEnabled = Config.Bind("Chest", "TakeShareButton", true,
                 "Add a \"Take 1/N\" button below the chest panel that takes 1/N of every item type in the chest. " +

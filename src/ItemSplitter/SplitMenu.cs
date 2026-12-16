@@ -27,6 +27,7 @@ namespace ItemSplitter
         private TMP_Text _okLabel;
         private TMP_Text _cancelLabel;
         private TMP_Text _modeLabel;
+        private GameObject _tick;      // shown when the checkbox is checked; null if no box could be built
 
         // Current use of the dialog
         private Func<int, string> _describe;
@@ -55,19 +56,21 @@ namespace ItemSplitter
 
         private void ShowSplitMode(Inventory inventory, ItemDrop.ItemData item, bool keepValue)
         {
-            bool toHand = Plugin.TakeToHand.Value;
+            bool inPlace = Plugin.SplitInPlace.Value;
+            bool toHand = !inPlace;
             int previous = Value;
+            bool isPlayerInventory = Player.m_localPlayer != null && Player.m_localPlayer.GetInventory() == inventory;
 
             _title.text = $"{Localize(item.m_shared.m_name)} x{item.m_stack}";
             _mode.gameObject.SetActive(true);
-            _modeLabel.text = toHand ? "Mode: take 1/N to hand" : "Mode: split into stacks";
+            SetCheckbox(inPlace, isPlayerInventory ? "Split into inventory" : "Split into the chest");
             _okLabel.text = toHand ? "Take" : "Split";
             _cancelLabel.text = "Cancel";
             _stillValid = () => inventory.ContainsItem(item) && SplitLogic.CanSplit(item);
             _onCancel = Close;
             _onMode = () =>
             {
-                Plugin.TakeToHand.Value = !Plugin.TakeToHand.Value;
+                Plugin.SplitInPlace.Value = !Plugin.SplitInPlace.Value;
                 ShowSplitMode(inventory, item, keepValue: true);
             };
 
@@ -83,7 +86,7 @@ namespace ItemSplitter
             {
                 SetSlider(2, max, keepValue ? previous : 2, visible: true);
                 _describe = n => toHand
-                    ? $"Take 1/{n}: {item.m_stack / n} to your hand"
+                    ? TakePreview(item.m_stack, n)
                     : SplitLogic.Preview(item.m_stack, n);
                 _onOk = n =>
                 {
@@ -103,11 +106,23 @@ namespace ItemSplitter
             if (made < n) ShowMessage($"Only room for {made} stacks");
         }
 
-        /// <summary>Picks up 1/N of the stack on the cursor, like Valheim's own split.</summary>
+        /// <summary>E.g. 50 and 3: "Take 1/3 (16-17): 17 to your hand".</summary>
+        private static string TakePreview(int total, int n)
+        {
+            int[] amounts = SplitLogic.ComputeAmounts(total, n);
+            int hi = amounts[0], lo = amounts[amounts.Length - 1];
+            string range = hi == lo ? "" : $" ({lo}-{hi})";
+            return $"Take 1/{n}{range}: {hi} to your hand";
+        }
+
+        /// <summary>
+        /// Picks up 1/N of the stack on the cursor, like Valheim's own split. When it doesn't divide
+        /// evenly you get the larger share, the same way Valheim's split rounds up.
+        /// </summary>
         private static void TakeToHand(Inventory inventory, ItemDrop.ItemData item, int n)
         {
             var gui = InventoryGui.instance;
-            int amount = item.m_stack / n;
+            int amount = SplitLogic.ComputeAmounts(item.m_stack, n)[0];
             if (gui == null || amount < 1) return;
             gui.SetupDragItem(item, inventory, amount);
         }
@@ -209,6 +224,19 @@ namespace ItemSplitter
         {
             _okEnabled = enabled;
             _ok.interactable = enabled;
+        }
+
+        private void SetCheckbox(bool on, string text)
+        {
+            if (_tick != null)
+            {
+                _tick.SetActive(on);
+                _modeLabel.text = text;
+            }
+            else
+            {
+                _modeLabel.text = (on ? "[x] " : "[  ] ") + text; // fallback if no box could be built
+            }
         }
 
         private void SetIcon(Sprite sprite)
@@ -324,10 +352,61 @@ namespace ItemSplitter
             _mode.onClick = new Button.ButtonClickedEvent();
             _mode.onClick.AddListener(() => _onMode?.Invoke());
 
+            _modeLabel = _mode.GetComponentInChildren<TMP_Text>(true);
+            BuildCheckbox(modeRt);
+
             _okLabel = _ok.GetComponentInChildren<TMP_Text>(true);
             _cancelLabel = _cancel.GetComponentInChildren<TMP_Text>(true);
-            _modeLabel = _mode.GetComponentInChildren<TMP_Text>(true);
             return true;
+        }
+
+        /// <summary>
+        /// Draws a checkbox at the left of the toggle button, using the slider's own track (the box)
+        /// and handle (the tick) so it matches Valheim's style.
+        /// </summary>
+        private void BuildCheckbox(RectTransform button)
+        {
+            Image handle = _slider.handleRect != null ? _slider.handleRect.GetComponent<Image>() : null;
+            Image track = null;
+            foreach (Image img in _slider.GetComponentsInChildren<Image>(true))
+            {
+                if (img == handle || img.gameObject == _slider.gameObject) continue;
+                if (_slider.handleRect != null && img.transform.IsChildOf(_slider.handleRect)) continue;
+                if (_slider.fillRect != null && img.transform.IsChildOf(_slider.fillRect)) continue;
+                track = img;
+                break;
+            }
+            if (handle == null || track == null) return;
+
+            const float size = 22f;
+            Image box = NewImage("ItemSplitter_CheckBox", button, track);
+            var boxRt = box.rectTransform;
+            boxRt.anchorMin = boxRt.anchorMax = new Vector2(0f, 0.5f);
+            boxRt.pivot = new Vector2(0f, 0.5f);
+            boxRt.sizeDelta = new Vector2(size, size);
+            boxRt.anchoredPosition = new Vector2(14f, 0f);
+
+            Image tick = NewImage("ItemSplitter_CheckTick", boxRt, handle);
+            var tickRt = tick.rectTransform;
+            tickRt.anchorMin = tickRt.anchorMax = new Vector2(0.5f, 0.5f);
+            tickRt.sizeDelta = new Vector2(size - 6f, size - 6f);
+            tickRt.anchoredPosition = Vector2.zero;
+            _tick = tick.gameObject;
+
+            if (_modeLabel != null) _modeLabel.margin = new Vector4(size + 12f, 0f, 0f, 0f);
+        }
+
+        private static Image NewImage(string name, Transform parent, Image like)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(parent, false);
+            var img = go.GetComponent<Image>();
+            img.sprite = like.sprite;
+            img.type = like.type == Image.Type.Filled ? Image.Type.Simple : like.type;
+            img.color = like.color;
+            img.material = like.material;
+            img.raycastTarget = false;
+            return img;
         }
 
         private static string Localize(string token) =>

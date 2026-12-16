@@ -20,4 +20,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: ItemSplitter-dll
-          path: src/ItemSplitter/bin/Release/net462/ItemSplitter.dll
+          path: src/ItemSplitter/bin/Release/net472/ItemSplitter.dll

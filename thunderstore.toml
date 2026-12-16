@@ -20,7 +20,7 @@ readme = "./README.md"
 outdir = "./dist"
 
 [[build.copy]]
-source = "./src/ItemSplitter/bin/Release/net462/ItemSplitter.dll"
+source = "./src/ItemSplitter/bin/Release/net472/ItemSplitter.dll"
 target = "plugins/ItemSplitter/ItemSplitter.dll"
 
 [[build.copy]]
