@@ -1,0 +1,60 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net462</TargetFramework>
+    <AssemblyName>ItemSplitter</AssemblyName>
+    <RootNamespace>ItemSplitter</RootNamespace>
+    <Product>ItemSplitter</Product>
+    <Version>0.1.0</Version>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+
+  <!--
+    Optional: create Environment.props (git-ignored, see Environment.props.example)
+    with your Valheim install path to compile against the real, current game
+    assemblies and auto-copy the DLL into BepInEx/plugins.
+  -->
+  <Import Project="$(MSBuildThisFileDirectory)../../Environment.props" Condition="Exists('$(MSBuildThisFileDirectory)../../Environment.props')" />
+
+  <PropertyGroup>
+    <ManagedDir>$(ValheimDir)/valheim_Data/Managed</ManagedDir>
+    <UseLocalValheim Condition="'$(ValheimDir)' != '' And Exists('$(ManagedDir)/assembly_valheim.dll')">true</UseLocalValheim>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="BepInEx.Core" Version="5.4.21" />
+    <PackageReference Include="UnityEngine.Modules" Version="2022.3.17" IncludeAssets="compile" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <!-- Default / CI: publicized reference assemblies from the BepInEx NuGet feed -->
+  <ItemGroup Condition="'$(UseLocalValheim)' != 'true'">
+    <PackageReference Include="Valheim.GameLibs" Version="0.202.14-r.0" IncludeAssets="compile" />
+  </ItemGroup>
+
+  <!-- Local: real game assemblies, publicized at build time -->
+  <ItemGroup Condition="'$(UseLocalValheim)' == 'true'">
+    <PackageReference Include="BepInEx.AssemblyPublicizer.MSBuild" Version="0.4.3" PrivateAssets="all" />
+    <Reference Include="assembly_valheim" Publicize="true">
+      <HintPath>$(ManagedDir)/assembly_valheim.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="assembly_guiutils" Publicize="true">
+      <HintPath>$(ManagedDir)/assembly_guiutils.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="assembly_utils">
+      <HintPath>$(ManagedDir)/assembly_utils.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.UI">
+      <HintPath>$(ManagedDir)/UnityEngine.UI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <Target Name="CopyToPlugins" AfterTargets="Build" Condition="'$(UseLocalValheim)' == 'true'">
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ValheimDir)/BepInEx/plugins/ItemSplitter" />
+  </Target>
+
+</Project>

@@ -1,0 +1,14 @@
+<!--
+  Copy to Environment.props (git-ignored) and set your Valheim install folder.
+  The build then compiles against your real game assemblies and copies
+  ItemSplitter.dll into <ValheimDir>/BepInEx/plugins/ItemSplitter/.
+-->
+<Project>
+  <PropertyGroup>
+    <!-- Linux Steam example -->
+    <ValheimDir>$(HOME)/.local/share/Steam/steamapps/common/Valheim</ValheimDir>
+    <!-- Windows example -->
+    <!-- <ValheimDir>C:\Program Files (x86)\Steam\steamapps\common\Valheim</ValheimDir> -->
+    <!-- r2modman profile example: point ValheimDir at the game, then copy the DLL into your profile's BepInEx/plugins yourself -->
+  </PropertyGroup>
+</Project>

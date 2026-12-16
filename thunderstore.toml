@@ -1,0 +1,35 @@
+# Thunderstore CLI (tcli) config: https://github.com/thunderstore-io/thunderstore-cli
+# `namespace` must be your Thunderstore team name (create one at thunderstore.io > Settings > Teams).
+[config]
+schemaVersion = "0.0.1"
+
+[package]
+namespace = "jensgh"
+name = "ItemSplitter"
+versionNumber = "0.1.0"
+description = "Split a stack into 2+ even stacks with Ctrl+Shift+right-click, and take 1/N of a chest."
+websiteUrl = "https://github.com/jensgh/ItemSplitter"
+containsNsfwContent = false
+
+[package.dependencies]
+denikson-BepInExPack_Valheim = "5.4.2360"
+
+[build]
+icon = "./thunderstore/icon.png"
+readme = "./README.md"
+outdir = "./dist"
+
+[[build.copy]]
+source = "./src/ItemSplitter/bin/Release/net462/ItemSplitter.dll"
+target = "plugins/ItemSplitter/ItemSplitter.dll"
+
+[[build.copy]]
+source = "./CHANGELOG.md"
+target = "CHANGELOG.md"
+
+[publish]
+repository = "https://thunderstore.io"
+communities = ["valheim"]
+
+[publish.categories]
+valheim = ["mods", "tweaks", "utility", "client-side", "ai-generated"]
