@@ -23,6 +23,7 @@ namespace ItemSplitter
         private Rect _rect;
         private string _customText = "";
         private bool _focusText;
+        private int _openedFrame;
 
         public bool IsOpen { get; private set; }
 
@@ -66,6 +67,7 @@ namespace ItemSplitter
             _customText = "";
             _focusText = true;
             IsOpen = true;
+            _openedFrame = Time.frameCount;
 
             float scale = Scale();
             Vector3 mouse = BepInEx.UnityInput.Current.mousePosition;
@@ -98,9 +100,11 @@ namespace ItemSplitter
             float scale = Scale();
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
 
-            // Close when clicking outside the window.
+            // Close when clicking outside the window. Ignore the click that opened the menu,
+            // which can reach OnGUI in the same or the next frame.
             Event e = Event.current;
-            if (e.type == EventType.MouseDown && !_rect.Contains(e.mousePosition))
+            if (e.type == EventType.MouseDown && Time.frameCount > _openedFrame + 1
+                && !_rect.Contains(e.mousePosition))
             {
                 Close();
                 e.Use();

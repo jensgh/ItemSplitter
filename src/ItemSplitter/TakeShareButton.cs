@@ -47,10 +47,13 @@ namespace ItemSplitter
             Vector2 offset = Plugin.TakeShareButtonOffset.Value;
             rt.anchoredPosition = src.anchoredPosition + new Vector2(offset.x * src.rect.width, offset.y * src.rect.height);
 
-            // Drop localization components so they don't overwrite our label.
+            // Drop localization (would overwrite our label) and gamepad bindings
+            // (pressing the gamepad's "take all" button would also trigger the clone).
             foreach (Component c in clone.GetComponentsInChildren<Component>(true))
             {
-                if (c != null && c.GetType().Name == "Localize")
+                if (c == null) continue;
+                string typeName = c.GetType().Name;
+                if (typeName == "Localize" || typeName == "UIGamePad")
                     UnityEngine.Object.DestroyImmediate(c);
             }
             SetLabel(clone, "Take 1/N");
