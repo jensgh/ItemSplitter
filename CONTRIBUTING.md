@@ -31,11 +31,11 @@ Many Valheim methods are private and change between game versions. Check the cur
 | File | What it does |
 |---|---|
 | `Plugin.cs` | BepInEx entry point and config |
-| `Patches.cs` | Harmony patches on `InventoryGrid` clicks (opens the split menu) |
+| `Patches.cs` | Harmony patches on `InventoryGrid.OnRightDown` / `OnLeftDown` (opens the split dialog) |
 | `SplitLogic.cs` | Stack splitting math and inventory moves |
 | `ShareLogic.cs` | "Take 1/N of chest" logic |
-| `TakeShareButton.cs` | Adds the *Take 1/N* button to the chest panel |
-| `SplitMenu.cs` | The IMGUI number picker shared by both features |
+| `TakeShareButton.cs` | Adds the *Take 1/N* button below the chest panel |
+| `SplitMenu.cs` | The dialog (a copy of Valheim's split dialog) used by both features |
 | `InputHelper.cs` | Modifier key checks |
 
 ## Pull requests
