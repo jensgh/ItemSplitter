@@ -75,6 +75,14 @@ namespace ItemSplitter
             _button.onClick = new Button.ButtonClickedEvent(); // drop Take all's own listener
             _button.onClick.AddListener(OnClick);
             _labelText = clone.GetComponentInChildren<TMP_Text>(true);
+            if (_labelText == null)
+            {
+                // Without a label we can change, the copy would read "Take all" but do Take 1/N.
+                Plugin.LogWarning("Take all button has no TextMeshPro label; Take 1/N button disabled");
+                UnityEngine.Object.Destroy(clone);
+                _button = null;
+                return;
+            }
             _label = null;
             RefreshLabel();
         }

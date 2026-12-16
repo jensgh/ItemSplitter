@@ -76,6 +76,7 @@ namespace ItemSplitter
             ItemDrop.ItemData copy = item.Clone();
             copy.m_stack = amount;
             copy.m_gridPos = slot;
+            copy.m_equipped = false; // only the original stays equipped (e.g. equipped arrows)
             inventory.m_inventory.Add(copy);
             inventory.RemoveItem(item, amount); // reduces the original stack and notifies listeners
         }
