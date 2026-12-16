@@ -4,6 +4,10 @@ A BepInEx mod for Valheim that makes splitting items less tedious.
 
 ## Features
 
+- **Split a stack** into 2 or more even stacks with Ctrl+Shift+right-click, in your inventory or a chest.
+- **Take 1/N of a chest:** take your share of every item type when several people split loot.
+- **Resume a share:** if your inventory fills up, take the rest of your share later without sharing the chest again.
+
 ### Split a stack into several stacks
 Hold **Ctrl + Shift** and **right-click** a stack in your inventory or in an open chest.
 A small menu asks how many stacks you want, from 2 up to the number of free slots.
@@ -18,13 +22,19 @@ You get 1/N of **every item type** in the chest (same item and quality count as 
 For example, with 3 people and a chest holding 10 wood, 7 coins and 2 swords, you take 3 wood and 2 coins.
 The swords stay because there are fewer than 3.
 
-If your inventory fills up partway, you keep what you got and a message lists what you are still owed.
-The button then changes to **Resume share**. Make room and click it, then click the *Resume share* line at the
-top of the menu, to take only what you are still owed. Nothing is shared a second time.
-You can also pick a number again to start a new share instead.
-The unfinished share is remembered for the last chest you shared, even if you walk away and come back,
-until you start a new share or log out.
-If someone else took items from the chest in the meantime, you only get what is still there.
+### Resume a share when your inventory is full
+If your inventory fills up partway through *Take 1/N*, you keep what you got and a message lists what
+you are still owed, for example *"Inventory full. Still owed: 8 Wood, 2 Iron"*.
+Stacks that only partly fit are split, so you get as much as you can carry.
+
+The chest button then changes to **Resume share**. Make room, click it, and click the
+*Resume share* line at the top of the menu. You get only what you are still owed. The chest is not shared a second time.
+
+- You can walk away to empty your inventory and come back. The share is remembered for the last chest
+  you shared until you start a new share or log out.
+- Picking a number in the menu instead starts a new share.
+- If someone else took items from the chest in the meantime, you get what is still there,
+  and the message lists what was missing.
 
 ## Installation
 
