@@ -6,7 +6,7 @@ schemaVersion = "0.0.1"
 [package]
 namespace = "jensgh"
 name = "ItemSplitter"
-versionNumber = "0.1.0"
+versionNumber = "0.1.1"
 description = "Split a stack into 2+ even stacks with Ctrl+Shift+right-click, and take 1/N of a chest."
 websiteUrl = "https://github.com/jensgh/ItemSplitter"
 containsNsfwContent = false

@@ -12,7 +12,7 @@ namespace ItemSplitter
     {
         public const string PluginGuid = "jensgh.ItemSplitter";
         public const string PluginName = "ItemSplitter";
-        public const string PluginVersion = "0.1.0";
+        public const string PluginVersion = "0.1.1";
 
         internal static Plugin Instance { get; private set; }
 
