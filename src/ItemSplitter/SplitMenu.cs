@@ -19,6 +19,8 @@ namespace ItemSplitter
         private Func<int, string> _preview;
         private Action<int> _onPick;
         private Func<bool> _stillValid;
+        private Func<string> _extraLabel;
+        private Action _onExtra;
 
         private Rect _rect;
         private string _customText = "";
@@ -44,6 +46,10 @@ namespace ItemSplitter
         }
 
         /// <summary>Opens the picker to take 1/N of everything in the open chest.</summary>
+        /// <summary>
+        /// Opens the picker to take 1/N of everything in the open chest. If this chest has an
+        /// unfinished share, the picker also offers to resume it.
+        /// </summary>
         public void OpenTakeShare(Inventory container, Inventory player)
         {
             Open(
@@ -51,13 +57,22 @@ namespace ItemSplitter
                 header: () => "Take 1/N of everything in this chest.\nHow many people are sharing?",
                 max: () => 99,
                 preview: n => $"You take 1/{n} of each item type (rounded down)",
-                onPick: n => ShowMessage(ShareLogic.TakeShare(container, player, n)),
-                stillValid: () => InventoryGui.instance != null && InventoryGui.instance.m_currentContainer != null);
+                onPick: n => ShowMessage(ShareLogic.StartShare(container, player, n)),
+                stillValid: () => InventoryGui.instance != null && InventoryGui.instance.m_currentContainer != null
+                                  && InventoryGui.instance.m_currentContainer.GetInventory() == container,
+                extraLabel: () =>
+                {
+                    var plan = ShareLogic.PlanFor(container);
+                    return plan == null ? null : $"Resume share: {ShareLogic.DescribeOwed(plan)}";
+                },
+                onExtra: () => ShowMessage(ShareLogic.Resume(container, player)));
         }
 
         private void Open(string title, Func<string> header, Func<int> max, Func<int, string> preview,
-            Action<int> onPick, Func<bool> stillValid)
+            Action<int> onPick, Func<bool> stillValid, Func<string> extraLabel = null, Action onExtra = null)
         {
+            _extraLabel = extraLabel;
+            _onExtra = onExtra;
             _title = title;
             _header = header;
             _max = max;
@@ -79,6 +94,8 @@ namespace ItemSplitter
             IsOpen = false;
             _onPick = null;
             _stillValid = null;
+            _extraLabel = null;
+            _onExtra = null;
         }
 
         private void Update()
@@ -120,12 +137,17 @@ namespace ItemSplitter
             if (!IsOpen) return;
 
             int max = _max();
+            // Optional action shown above the number buttons (e.g. "Resume share").
+            string extra = _extraLabel?.Invoke();
+            bool extraClicked = !string.IsNullOrEmpty(extra) && GUILayout.Button(extra);
+
             GUILayout.Label(_header());
 
             if (max < 2)
             {
                 GUILayout.Label("No free slots to split into.");
                 if (GUILayout.Button("Close")) Close();
+                else if (extraClicked) { var act = _onExtra; Close(); act?.Invoke(); }
                 return;
             }
 
@@ -170,7 +192,13 @@ namespace ItemSplitter
             if (GUILayout.Button("Cancel")) Close();
 
             // Act after the layout is complete so IMGUI groups stay balanced.
-            if (chosen >= 2)
+            if (extraClicked)
+            {
+                var act = _onExtra;
+                Close();
+                act?.Invoke();
+            }
+            else if (chosen >= 2)
             {
                 var pick = _onPick;
                 Close();

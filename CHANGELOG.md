@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+- Take 1/N is now resumable: if your inventory fills up, the message lists what you are still owed and
+  "Resume share" takes only that, instead of sharing the chest again.
+
 ## 0.1.1
 - Fix: the split menu could close straight away from the same click that opened it.
 - Fix: the gamepad's "Take all" button no longer also triggers "Take 1/N".

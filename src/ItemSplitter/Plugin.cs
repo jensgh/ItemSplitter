@@ -59,6 +59,11 @@ namespace ItemSplitter
             Logger.LogInfo($"{PluginName} {PluginVersion} loaded");
         }
 
+        private void Update()
+        {
+            TakeShareButton.RefreshLabel();
+        }
+
         private void OnDestroy()
         {
             _harmony?.UnpatchSelf();

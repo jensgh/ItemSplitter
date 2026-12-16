@@ -18,6 +18,13 @@ You get 1/N of **every item type** in the chest (same item and quality count as 
 For example, with 3 people and a chest holding 10 wood, 7 coins and 2 swords, you take 3 wood and 2 coins.
 The swords stay because there are fewer than 3.
 
+If your inventory fills up partway, you keep what you got and a message lists what you are still owed.
+The button then changes to **Resume share**. Make room and click it, then click the *Resume share* line at the
+top of the menu, to take only what you are still owed. Nothing is shared a second time.
+You can also pick a number again to start a new share instead.
+The unfinished share is remembered for the last chest you shared, until you start a new share or log out.
+If someone else took items from the chest in the meantime, you only get what is still there.
+
 ## Installation
 
 **r2modman / Thunderstore Mod Manager:** search for *ItemSplitter*.
