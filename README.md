@@ -22,7 +22,8 @@ If your inventory fills up partway, you keep what you got and a message lists wh
 The button then changes to **Resume share**. Make room and click it, then click the *Resume share* line at the
 top of the menu, to take only what you are still owed. Nothing is shared a second time.
 You can also pick a number again to start a new share instead.
-The unfinished share is remembered for the last chest you shared, until you start a new share or log out.
+The unfinished share is remembered for the last chest you shared, even if you walk away and come back,
+until you start a new share or log out.
 If someone else took items from the chest in the meantime, you only get what is still there.
 
 ## Installation

@@ -9,6 +9,8 @@ namespace ItemSplitter
     /// as a plan. Taking then moves what fits; anything that doesn't fit stays owed and can be
     /// taken later with "Resume share" without being shared again.
     /// Only one plan is kept, in memory: starting a new share or logging out forgets it.
+    /// The plan is tied to the chest's network id (ZDO), not to its Inventory object, so it
+    /// survives the chest unloading and loading again while the player is away.
     /// </summary>
     internal static class ShareLogic
     {
@@ -22,7 +24,7 @@ namespace ItemSplitter
 
         internal sealed class SharePlan
         {
-            public Inventory Container;
+            public object ContainerKey; // boxed ZDOID, or the Container itself if it has no ZDO
             public Player Player;
             public int People;
             public List<OwedItem> Owed = new List<OwedItem>();
@@ -34,21 +36,29 @@ namespace ItemSplitter
         public static SharePlan Active { get; private set; }
 
         /// <summary>The unfinished plan for this chest, or null.</summary>
-        public static SharePlan PlanFor(Inventory container)
+        public static SharePlan PlanFor(Container container)
         {
             SharePlan plan = Active;
             if (plan == null || container == null) return null;
-            if (plan.Container != container || plan.Player != Player.m_localPlayer || plan.TotalOwed == 0)
+            if (!Equals(plan.ContainerKey, KeyOf(container)) || plan.Player != Player.m_localPlayer || plan.TotalOwed == 0)
                 return null;
             return plan;
         }
 
-        /// <summary>Works out a new 1/<paramref name="people"/> share of the chest and takes what fits.</summary>
-        public static string StartShare(Inventory container, Inventory player, int people)
+        private static object KeyOf(Container container)
         {
+            ZNetView nview = container.m_nview;
+            ZDO zdo = nview != null && nview.IsValid() ? nview.GetZDO() : null;
+            return zdo != null ? (object)zdo.m_uid : container;
+        }
+
+        /// <summary>Works out a new 1/<paramref name="people"/> share of the chest and takes what fits.</summary>
+        public static string StartShare(Container chest, Inventory player, int people)
+        {
+            Inventory container = chest != null ? chest.GetInventory() : null;
             if (container == null || player == null || people < 2) return null;
 
-            var plan = new SharePlan { Container = container, Player = Player.m_localPlayer, People = people };
+            var plan = new SharePlan { ContainerKey = KeyOf(chest), Player = Player.m_localPlayer, People = people };
             int typesTooFew = 0;
 
             foreach (var group in container.GetAllItems().GroupBy(i => (i.m_shared.m_name, i.m_quality)))
@@ -77,26 +87,27 @@ namespace ItemSplitter
                 return $"Nothing to share: every item type has fewer than {people}";
             }
 
-            string msg = Take(plan, player);
+            string msg = Take(plan, container, player);
             if (typesTooFew > 0)
                 msg += $"\n{typesTooFew} item type(s) had fewer than {people} and were left";
             return msg;
         }
 
         /// <summary>Takes what is still owed from the chest's unfinished plan.</summary>
-        public static string Resume(Inventory container, Inventory player)
+        public static string Resume(Container chest, Inventory player)
         {
-            SharePlan plan = PlanFor(container);
-            return plan == null ? null : Take(plan, player);
+            SharePlan plan = PlanFor(chest);
+            return plan == null ? null : Take(plan, chest.GetInventory(), player);
         }
 
         /// <summary>Short text listing what is still owed, e.g. "8 Wood, 2 Iron and 3 more".</summary>
         public static string DescribeOwed(SharePlan plan) => Describe(plan.Owed.Where(o => o.Amount > 0)
             .Select(o => (o.DisplayName, o.Amount)).ToList());
 
-        private static string Take(SharePlan plan, Inventory player)
+        private static string Take(SharePlan plan, Inventory container, Inventory player)
         {
             var missing = new List<(string, int)>();
+            int moved = 0;
 
             foreach (OwedItem owed in plan.Owed)
             {
@@ -104,7 +115,7 @@ namespace ItemSplitter
                 bool blocked = false; // this type stopped because the player's inventory is full
 
                 // Smallest stacks first so the chest keeps tidy full stacks.
-                List<ItemDrop.ItemData> stacks = plan.Container.GetAllItems()
+                List<ItemDrop.ItemData> stacks = container.GetAllItems()
                     .Where(i => i.m_shared.m_name == owed.Name && i.m_quality == owed.Quality)
                     .OrderBy(i => i.m_stack)
                     .ToList();
@@ -117,12 +128,14 @@ namespace ItemSplitter
                     int fits = MaxThatFits(player, item, wanted);
                     if (fits > 0)
                     {
-                        if (!MoveToPlayer(plan.Container, player, item, fits))
+                        int added = MoveToPlayer(container, player, item, fits);
+                        owed.Amount -= added;
+                        moved += added;
+                        if (added < fits)
                         {
                             blocked = true;
                             break;
                         }
-                        owed.Amount -= fits;
                     }
 
                     if (fits < wanted)
@@ -143,8 +156,9 @@ namespace ItemSplitter
             var lines = new List<string>();
             if (plan.TotalOwed == 0)
             {
-                lines.Add($"Took your 1/{plan.People} share");
                 Active = null;
+                if (moved > 0) lines.Add($"Took your 1/{plan.People} share");
+                else lines.Add("Nothing taken: what you were owed is no longer in the chest");
             }
             else
             {
@@ -173,14 +187,25 @@ namespace ItemSplitter
             return lo;
         }
 
-        private static bool MoveToPlayer(Inventory container, Inventory player, ItemDrop.ItemData item, int amount)
+        /// <summary>
+        /// Moves up to <paramref name="amount"/> of <paramref name="item"/> to the player and returns how
+        /// many actually arrived. AddItem can top up existing stacks and then fail, so the amount removed
+        /// from the chest is what the player's inventory actually gained, never more.
+        /// </summary>
+        private static int MoveToPlayer(Inventory container, Inventory player, ItemDrop.ItemData item, int amount)
         {
+            int before = CountOf(player, item);
             ItemDrop.ItemData copy = item.Clone();
             copy.m_stack = amount;
-            if (!player.AddItem(copy)) return false;
-            container.RemoveItem(item, amount);
-            return true;
+            player.AddItem(copy);
+            int added = Math.Min(amount, Math.Max(0, CountOf(player, item) - before));
+            if (added > 0) container.RemoveItem(item, added);
+            return added;
         }
+
+        private static int CountOf(Inventory inventory, ItemDrop.ItemData like) => inventory.GetAllItems()
+            .Where(i => i.m_shared.m_name == like.m_shared.m_name && i.m_quality == like.m_quality)
+            .Sum(i => i.m_stack);
 
         private static string Describe(List<(string name, int amount)> items)
         {

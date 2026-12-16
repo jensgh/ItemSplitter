@@ -80,9 +80,7 @@ namespace ItemSplitter
             if (_button == null) return;
 
             var gui = InventoryGui.instance;
-            Inventory container = gui != null && gui.m_currentContainer != null
-                ? gui.m_currentContainer.GetInventory()
-                : null;
+            Container container = gui != null ? gui.m_currentContainer : null;
             string label = ShareLogic.PlanFor(container) != null ? LabelResume : LabelTake;
             if (label == _label) return;
 
@@ -106,7 +104,7 @@ namespace ItemSplitter
             var gui = InventoryGui.instance;
             if (gui == null || gui.m_currentContainer == null || Player.m_localPlayer == null) return;
 
-            Plugin.Menu.OpenTakeShare(gui.m_currentContainer.GetInventory(), Player.m_localPlayer.GetInventory());
+            Plugin.Menu.OpenTakeShare(gui.m_currentContainer, Player.m_localPlayer.GetInventory());
         }
     }
 }

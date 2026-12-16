@@ -45,12 +45,11 @@ namespace ItemSplitter
                 stillValid: () => inventory.ContainsItem(item) && SplitLogic.CanSplit(item));
         }
 
-        /// <summary>Opens the picker to take 1/N of everything in the open chest.</summary>
         /// <summary>
         /// Opens the picker to take 1/N of everything in the open chest. If this chest has an
         /// unfinished share, the picker also offers to resume it.
         /// </summary>
-        public void OpenTakeShare(Inventory container, Inventory player)
+        public void OpenTakeShare(Container container, Inventory player)
         {
             Open(
                 title: "Take a share",
@@ -59,7 +58,7 @@ namespace ItemSplitter
                 preview: n => $"You take 1/{n} of each item type (rounded down)",
                 onPick: n => ShowMessage(ShareLogic.StartShare(container, player, n)),
                 stillValid: () => InventoryGui.instance != null && InventoryGui.instance.m_currentContainer != null
-                                  && InventoryGui.instance.m_currentContainer.GetInventory() == container,
+                                  && InventoryGui.instance.m_currentContainer == container,
                 extraLabel: () =>
                 {
                     var plan = ShareLogic.PlanFor(container);
