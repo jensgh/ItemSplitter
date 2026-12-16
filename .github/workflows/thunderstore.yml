@@ -27,7 +27,7 @@ jobs:
           echo "::error::THUNDERSTORE_TOKEN secret is not set"
           exit 1
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.TAG }}
       - uses: actions/setup-dotnet@v4
