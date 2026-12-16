@@ -15,6 +15,11 @@ namespace ItemSplitter
     internal static class TakeShareButton
     {
         private const string ButtonName = "ItemSplitter_TakeShare";
+        private const string LabelTake = "Take 1/N";
+        private const string LabelResume = "Resume share";
+
+        private static GameObject _button;
+        private static string _label;
 
         private static void Postfix(InventoryGui __instance)
         {
@@ -56,7 +61,9 @@ namespace ItemSplitter
                 if (typeName == "Localize" || typeName == "UIGamePad")
                     UnityEngine.Object.DestroyImmediate(c);
             }
-            SetLabel(clone, "Take 1/N");
+            _button = clone;
+            _label = null;
+            RefreshLabel();
 
             // Replace the click event (the clone carries "Take all"'s persistent listener).
             Component button = clone.GetComponent(takeAll.GetType());
@@ -65,6 +72,20 @@ namespace ItemSplitter
             onClickProp.SetValue(button, newEvent, null);
             UnityAction action = OnClick;
             onClickProp.PropertyType.GetMethod("AddListener").Invoke(newEvent, new object[] { action });
+        }
+
+        /// <summary>Shows "Resume share" while the open chest has an unfinished share.</summary>
+        internal static void RefreshLabel()
+        {
+            if (_button == null) return;
+
+            var gui = InventoryGui.instance;
+            Container container = gui != null ? gui.m_currentContainer : null;
+            string label = ShareLogic.PlanFor(container) != null ? LabelResume : LabelTake;
+            if (label == _label) return;
+
+            _label = label;
+            SetLabel(_button, label);
         }
 
         private static void SetLabel(GameObject go, string text)
@@ -83,7 +104,7 @@ namespace ItemSplitter
             var gui = InventoryGui.instance;
             if (gui == null || gui.m_currentContainer == null || Player.m_localPlayer == null) return;
 
-            Plugin.Menu.OpenTakeShare(gui.m_currentContainer.GetInventory(), Player.m_localPlayer.GetInventory());
+            Plugin.Menu.OpenTakeShare(gui.m_currentContainer, Player.m_localPlayer.GetInventory());
         }
     }
 }
