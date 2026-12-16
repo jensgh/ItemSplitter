@@ -146,7 +146,7 @@ namespace ItemSplitter
 
         private void ShowShareMode(Container container, Inventory player)
         {
-            _title.text = "Take 1/N of this chest";
+            _title.text = "Take 1/N";
             _mode.gameObject.SetActive(false);
             _okLabel.text = "Take";
             _cancelLabel.text = "Cancel";
@@ -314,7 +314,7 @@ namespace ItemSplitter
             SplitDialog copy = _root.GetComponent<SplitDialog>();
             _slider = copy.m_splitSlider;
             _amount = copy.m_splitAmount;
-            _title = copy.m_splitIconName;
+            _title = copy.m_splitIconName; // replaced by the header below when it can be found
             _icon = copy.m_splitIcon;
             _ok = copy.m_splitOkButton;
             _cancel = copy.m_splitCancelButton;
@@ -355,6 +355,19 @@ namespace ItemSplitter
             _modeLabel = _mode.GetComponentInChildren<TMP_Text>(true);
             BuildCheckbox(modeRt);
 
+            // Use the big header ("Split stack") as our title; the item-name text is not shown in this layout.
+            TMP_Text iconName = _title;
+            foreach (TMP_Text t in _root.GetComponentsInChildren<TMP_Text>(true))
+            {
+                if (t == _amount || t.transform.IsChildOf(_ok.transform) || t.transform.IsChildOf(_cancel.transform)
+                    || t.transform.IsChildOf(modeRt) || t == iconName) continue;
+                if (t.text != null && t.text.IndexOf("split", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    _title = t;
+                    break;
+                }
+            }
+
             _okLabel = _ok.GetComponentInChildren<TMP_Text>(true);
             _cancelLabel = _cancel.GetComponentInChildren<TMP_Text>(true);
             return true;
@@ -386,10 +399,12 @@ namespace ItemSplitter
             boxRt.sizeDelta = new Vector2(size, size);
             boxRt.anchoredPosition = new Vector2(14f, 0f);
 
-            Image tick = NewImage("ItemSplitter_CheckTick", boxRt, handle);
+            // The tick: a solid square in the slider handle's orange, filling most of the box.
+            Image tick = NewImage("ItemSplitter_CheckTick", boxRt, track);
+            tick.color = new Color(0.93f, 0.58f, 0.13f, 1f);
             var tickRt = tick.rectTransform;
             tickRt.anchorMin = tickRt.anchorMax = new Vector2(0.5f, 0.5f);
-            tickRt.sizeDelta = new Vector2(size - 6f, size - 6f);
+            tickRt.sizeDelta = new Vector2(size - 8f, size - 8f);
             tickRt.anchoredPosition = Vector2.zero;
             _tick = tick.gameObject;
 
