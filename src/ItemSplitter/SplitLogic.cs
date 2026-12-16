@@ -58,16 +58,27 @@ namespace ItemSplitter
                 Vector2i slot = inventory.FindEmptySlot(inventory.TopFirst(item));
                 if (slot.x < 0 || slot.y < 0) break;
 
-                if (!inventory.AddItem(item, amounts[i], slot.x, slot.y))
-                {
-                    Plugin.LogWarning($"Could not place stack at {slot.x},{slot.y}");
-                    break;
-                }
-                inventory.RemoveItem(item, amounts[i]);
+                PlaceNewStack(inventory, item, amounts[i], slot);
                 made++;
             }
 
             return made;
+        }
+
+        /// <summary>
+        /// Puts a copy of <paramref name="item"/> with <paramref name="amount"/> units in an empty slot and
+        /// takes the same amount off the original.
+        /// Done by hand on purpose: Inventory.AddItem(item, amount, x, y) is private, its signature changed
+        /// between game versions, and in current versions it already reduces the source stack.
+        /// </summary>
+        private static void PlaceNewStack(Inventory inventory, ItemDrop.ItemData item, int amount, Vector2i slot)
+        {
+            ItemDrop.ItemData copy = item.Clone();
+            copy.m_stack = amount;
+            copy.m_gridPos = slot;
+            copy.m_equipped = false; // only the original stays equipped (e.g. equipped arrows)
+            inventory.m_inventory.Add(copy);
+            inventory.RemoveItem(item, amount); // reduces the original stack and notifies listeners
         }
     }
 }

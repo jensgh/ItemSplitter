@@ -10,29 +10,41 @@ A BepInEx mod for Valheim that makes splitting items less tedious.
 
 ### Split a stack into several stacks
 Hold **Ctrl + Shift** and **right-click** a stack in your inventory or in an open chest.
-A small menu asks how many stacks you want, from 2 up to the number of free slots.
-The stack is split as evenly as possible. For example, 50 wood split into 3 stacks gives 17 / 17 / 16.
+A dialog in Valheim's own style opens. Pick how many stacks with the slider, the arrow keys, or by typing a number,
+then press **Split** (or Enter). Esc or Cancel closes it.
 
-You can click one of the quick buttons or type a number and press Enter.
-Press Esc or click outside the menu to cancel.
+The stack is split as evenly as possible. For example, 50 stone split into 3 stacks gives 17 / 17 / 16.
+You can split into as many stacks as you have free slots, plus one.
+
+<img src="https://raw.githubusercontent.com/jensgh/ItemSplitter/main/docs/screenshots/split-dialog.png" alt="Split dialog: 3 stacks of 16-17" width="420">
+
+### Take 1/N to your hand
+Untick **Split into the chest** (or *Split into inventory*) in the same dialog, and **Take** puts 1/N of the stack
+on your cursor instead, so you can drop it where you want. When it doesn't divide evenly you get the bigger share,
+like Valheim's own split. The checkbox is remembered.
+
+<img src="https://raw.githubusercontent.com/jensgh/ItemSplitter/main/docs/screenshots/take-to-hand.png" alt="Take 1/3 (16-17): 17 to your hand" width="420">
 
 ### Take 1/N of a chest
-Open a chest and click **Take 1/N** next to *Take all*. Pick how many people are sharing.
+Open a chest and click **Take 1/N** below the chest panel. Pick how many people are sharing and press **Take**.
 You get 1/N of **every item type** in the chest (same item and quality count as one type), rounded down.
 For example, with 3 people and a chest holding 10 wood, 7 coins and 2 swords, you take 3 wood and 2 coins.
 The swords stay because there are fewer than 3.
 
 ### Resume a share when your inventory is full
 If your inventory fills up partway through *Take 1/N*, you keep what you got and a message lists what
-you are still owed, for example *"Inventory full. Still owed: 8 Wood, 2 Iron"*.
+you are still owed, for example *"Inventory full. Still owed: 37 Stone"*.
 Stacks that only partly fit are split, so you get as much as you can carry.
 
-The chest button then changes to **Resume share**. Make room, click it, and click the
-*Resume share* line at the top of the menu. You get only what you are still owed. The chest is not shared a second time.
+<img src="https://raw.githubusercontent.com/jensgh/ItemSplitter/main/docs/screenshots/inventory-full.png" alt="Inventory full. Still owed: 37 Stone. The button now says Resume share" width="640">
+
+The chest button then changes to **Resume share**. Make room and click it. The dialog shows what you are still owed:
+**Resume** takes only that, so the chest is not shared a second time. **New share** starts over instead.
+
+<img src="https://raw.githubusercontent.com/jensgh/ItemSplitter/main/docs/screenshots/resume-share.png" alt="Resume share dialog: Still owed: 37 Stone" width="420">
 
 - You can walk away to empty your inventory and come back. The share is remembered for the last chest
   you shared until you start a new share or log out.
-- Picking a number in the menu instead starts a new share.
 - If someone else took items from the chest in the meantime, you get what is still there,
   and the message lists what was missing.
 
@@ -54,14 +66,14 @@ Edit `BepInEx/config/jensgh.ItemSplitter.cfg`, or use r2modman's config editor:
 | General | Enabled | `true` | Turn the mod on or off |
 | Controls | Modifier1 | `LeftControl` | First key to hold while right-clicking (`None` = not required) |
 | Controls | Modifier2 | `LeftShift` | Second key to hold while right-clicking (`None` = not required) |
-| UI | MaxQuickButtons | `10` | Highest count shown as a quick button |
-| UI | Scale | `0` | Menu scale. `0` = automatic |
+| Split | SplitInPlace | `true` | The *Split into the chest / inventory* checkbox. `false` = take 1/N to your hand |
 | Chest | TakeShareButton | `true` | Show the *Take 1/N* button (restart required) |
-| Chest | TakeShareButtonOffset | `0, -1.15` | Button position relative to *Take all*, in button widths and heights (restart required) |
+| Chest | TakeShareButtonNudge | `0, 0` | Move the *Take 1/N* button this many pixels (x right, y up) (restart required) |
+| Chest | MaxSharePeople | `10` | Highest number of people on the *Take 1/N* slider |
 
 ## Known limitations
 - No gamepad support yet (PRs welcome!).
-- The menu uses Unity's built-in IMGUI style, not Valheim's look.
+- The dialog's header text is only replaced in English; in other game languages it keeps Valheim's own "Split stack" title.
 
 ## Contributing
 PRs are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).

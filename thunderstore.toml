@@ -6,7 +6,7 @@ schemaVersion = "0.0.1"
 [package]
 namespace = "jensgh"
 name = "ItemSplitter"
-versionNumber = "0.1.1"
+versionNumber = "0.1.2"
 description = "Split a stack into 2+ even stacks with Ctrl+Shift+right-click, and take 1/N of a chest."
 websiteUrl = "https://github.com/jensgh/ItemSplitter"
 containsNsfwContent = false
@@ -20,7 +20,7 @@ readme = "./README.md"
 outdir = "./dist"
 
 [[build.copy]]
-source = "./src/ItemSplitter/bin/Release/net462/ItemSplitter.dll"
+source = "./src/ItemSplitter/bin/Release/net472/ItemSplitter.dll"
 target = "plugins/ItemSplitter/ItemSplitter.dll"
 
 [[build.copy]]

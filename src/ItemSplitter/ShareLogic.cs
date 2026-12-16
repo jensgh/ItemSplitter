@@ -197,6 +197,7 @@ namespace ItemSplitter
             int before = CountOf(player, item);
             ItemDrop.ItemData copy = item.Clone();
             copy.m_stack = amount;
+            copy.m_equipped = false;
             player.AddItem(copy);
             int added = Math.Min(amount, Math.Max(0, CountOf(player, item) - before));
             if (added > 0) container.RemoveItem(item, added);

@@ -1,0 +1,39 @@
+name: Valheim dedicated server
+description: >
+  Downloads (or updates) the free Valheim dedicated server with steamcmd so the
+  mod can be compiled against the current game assemblies.
+outputs:
+  path:
+    description: Folder of the server install, to pass as -p:ValheimDir=...
+    value: ${{ steps.dl.outputs.path }}
+runs:
+  using: composite
+  steps:
+    - name: Restore cache
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/steamcmd
+          ~/valheim-server
+        key: valheim-server-${{ github.run_id }}
+        restore-keys: valheim-server-
+
+    - name: Download / update server
+      id: dl
+      shell: bash
+      run: |
+        set -euo pipefail
+        sudo dpkg --add-architecture i386
+        sudo apt-get update -qq
+        sudo apt-get install -y -qq lib32gcc-s1 >/dev/null
+        if [ ! -x ~/steamcmd/steamcmd.sh ]; then
+          mkdir -p ~/steamcmd
+          curl -sSL https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz | tar xz -C ~/steamcmd
+        fi
+        # steamcmd sometimes exits non-zero on its first self-update; retry once.
+        for attempt in 1 2; do
+          ~/steamcmd/steamcmd.sh +force_install_dir "$HOME/valheim-server" +login anonymous \
+            +app_update 896660 +quit && break || true
+        done
+        test -f "$HOME/valheim-server/valheim_server_Data/Managed/assembly_valheim.dll"
+        echo "path=$HOME/valheim-server" >> "$GITHUB_OUTPUT"
