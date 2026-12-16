@@ -1,15 +1,14 @@
 using System;
-using System.Reflection;
 using HarmonyLib;
+using TMPro;
 using UnityEngine;
-using UnityEngine.Events;
+using UnityEngine.UI;
 
 namespace ItemSplitter
 {
     /// <summary>
-    /// Adds a "Take 1/N" button to the chest panel by cloning the vanilla "Take all" button.
-    /// UI types are touched via reflection so the mod builds without UnityEngine.UI references
-    /// and survives Valheim switching between Text and TextMeshPro.
+    /// Adds a "Take 1/N" button just below the chest panel by copying the game's "Take all" button.
+    /// It reads "Resume share" while the open chest has an unfinished share.
     /// </summary>
     [HarmonyPatch(typeof(InventoryGui), "Awake")]
     internal static class TakeShareButton
@@ -17,8 +16,10 @@ namespace ItemSplitter
         private const string ButtonName = "ItemSplitter_TakeShare";
         private const string LabelTake = "Take 1/N";
         private const string LabelResume = "Resume share";
+        private const float GapBelowPanel = 6f;
 
-        private static GameObject _button;
+        private static Button _button;
+        private static TMP_Text _labelText;
         private static string _label;
 
         private static void Postfix(InventoryGui __instance)
@@ -37,23 +38,19 @@ namespace ItemSplitter
 
         private static void Create(InventoryGui gui)
         {
-            var takeAll = AccessTools.Field(typeof(InventoryGui), "m_takeAllButton")?.GetValue(gui) as Component;
-            if (takeAll == null)
+            Button takeAll = gui.m_takeAllButton;
+            RectTransform panel = gui.m_container;
+            if (takeAll == null || panel == null)
             {
-                Plugin.LogWarning("m_takeAllButton not found; Take 1/N button disabled");
+                Plugin.LogWarning("Take all button or chest panel not found; Take 1/N button disabled");
                 return;
             }
 
-            GameObject clone = UnityEngine.Object.Instantiate(takeAll.gameObject, takeAll.transform.parent);
+            GameObject clone = UnityEngine.Object.Instantiate(takeAll.gameObject, panel);
             clone.name = ButtonName;
 
-            var rt = (RectTransform)clone.transform;
-            var src = (RectTransform)takeAll.transform;
-            Vector2 offset = Plugin.TakeShareButtonOffset.Value;
-            rt.anchoredPosition = src.anchoredPosition + new Vector2(offset.x * src.rect.width, offset.y * src.rect.height);
-
             // Drop localization (would overwrite our label) and gamepad bindings
-            // (pressing the gamepad's "take all" button would also trigger the clone).
+            // (pressing the gamepad's "take all" button would also trigger the copy).
             foreach (Component c in clone.GetComponentsInChildren<Component>(true))
             {
                 if (c == null) continue;
@@ -61,23 +58,31 @@ namespace ItemSplitter
                 if (typeName == "Localize" || typeName == "UIGamePad")
                     UnityEngine.Object.DestroyImmediate(c);
             }
-            _button = clone;
+
+            // Place it under the panel's bottom edge, lined up with Take all's left edge.
+            var src = (RectTransform)takeAll.transform;
+            var corners = new Vector3[4];
+            src.GetWorldCorners(corners);
+            float left = panel.InverseTransformPoint(corners[0]).x - panel.rect.xMin;
+
+            var rt = (RectTransform)clone.transform;
+            rt.anchorMin = rt.anchorMax = Vector2.zero;
+            rt.pivot = new Vector2(0f, 1f);
+            rt.sizeDelta = src.rect.size;
+            rt.anchoredPosition = new Vector2(left, -GapBelowPanel) + Plugin.TakeShareButtonNudge.Value;
+
+            _button = clone.GetComponent<Button>();
+            _button.onClick = new Button.ButtonClickedEvent(); // drop Take all's own listener
+            _button.onClick.AddListener(OnClick);
+            _labelText = clone.GetComponentInChildren<TMP_Text>(true);
             _label = null;
             RefreshLabel();
-
-            // Replace the click event (the clone carries "Take all"'s persistent listener).
-            Component button = clone.GetComponent(takeAll.GetType());
-            PropertyInfo onClickProp = button.GetType().GetProperty("onClick");
-            object newEvent = Activator.CreateInstance(onClickProp.PropertyType);
-            onClickProp.SetValue(button, newEvent, null);
-            UnityAction action = OnClick;
-            onClickProp.PropertyType.GetMethod("AddListener").Invoke(newEvent, new object[] { action });
         }
 
         /// <summary>Shows "Resume share" while the open chest has an unfinished share.</summary>
         internal static void RefreshLabel()
         {
-            if (_button == null) return;
+            if (_button == null || _labelText == null) return;
 
             var gui = InventoryGui.instance;
             Container container = gui != null ? gui.m_currentContainer : null;
@@ -85,18 +90,7 @@ namespace ItemSplitter
             if (label == _label) return;
 
             _label = label;
-            SetLabel(_button, label);
-        }
-
-        private static void SetLabel(GameObject go, string text)
-        {
-            foreach (Component c in go.GetComponentsInChildren<Component>(true))
-            {
-                if (c == null) continue;
-                PropertyInfo p = c.GetType().GetProperty("text", BindingFlags.Public | BindingFlags.Instance);
-                if (p != null && p.PropertyType == typeof(string) && p.CanWrite)
-                    p.SetValue(c, text, null);
-            }
+            _labelText.text = label;
         }
 
         private static void OnClick()

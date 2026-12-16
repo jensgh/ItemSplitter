@@ -1,208 +1,333 @@
 using System;
+using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace ItemSplitter
 {
     /// <summary>
-    /// Small IMGUI popup that asks for a number (2..max). Used both for splitting a stack
-    /// and for taking a 1/N share of a chest.
+    /// The ItemSplitter dialog. It is a copy of Valheim's own split dialog (Shift+click),
+    /// so it looks like the game: item icon and name, a slider, and OK / Cancel buttons.
+    /// Used to split a stack, to take 1/N of a stack to the cursor, and for Take 1/N of a chest.
+    /// (An earlier IMGUI version with an always-present OnGUI froze Valheim at the splash screen.)
     /// </summary>
     internal class SplitMenu : MonoBehaviour
     {
-        private const int WindowId = 0x57117;
-        private const float BaseWidth = 280f;
-        private const int ButtonsPerRow = 5;
+        private const float TypingTimeoutSeconds = 1.5f;
 
-        private string _title;
-        private Func<string> _header;
-        private Func<int> _max;
-        private Func<int, string> _preview;
-        private Action<int> _onPick;
+        // Cloned UI
+        private GameObject _root;
+        private Slider _slider;
+        private TMP_Text _amount;
+        private TMP_Text _title;
+        private Image _icon;
+        private Button _ok;
+        private Button _cancel;
+        private Button _mode;
+        private TMP_Text _okLabel;
+        private TMP_Text _cancelLabel;
+        private TMP_Text _modeLabel;
+
+        // Current use of the dialog
+        private Func<int, string> _describe;
+        private Action<int> _onOk;
+        private Action _onCancel;
+        private Action _onMode;
         private Func<bool> _stillValid;
-        private Func<string> _extraLabel;
-        private Action _onExtra;
-
-        private Rect _rect;
-        private string _customText = "";
-        private bool _focusText;
+        private bool _okEnabled;
         private int _openedFrame;
 
-        public bool IsOpen { get; private set; }
+        private string _typed = "";
+        private float _lastTyped;
 
-        /// <summary>Opens the picker to split <paramref name="item"/> into several stacks.</summary>
+        public bool IsOpen => _root != null && _root.activeSelf;
+
+        // ------------------------------------------------------------------ split a stack
+
+        /// <summary>Opens the dialog to split <paramref name="item"/> or take 1/N of it to the cursor.</summary>
         public void OpenSplit(Inventory inventory, ItemDrop.ItemData item)
         {
-            Open(
-                title: "Split stack",
-                header: () => $"{Localize(item.m_shared.m_name)} x{item.m_stack}\nSplit into how many stacks?",
-                max: () => SplitLogic.MaxStacks(inventory, item),
-                preview: n => SplitLogic.Preview(item.m_stack, n),
-                onPick: n =>
-                {
-                    int made = SplitLogic.Split(inventory, item, n);
-                    if (made < n) ShowMessage($"Only room for {made} stacks");
-                },
-                stillValid: () => inventory.ContainsItem(item) && SplitLogic.CanSplit(item));
+            if (!EnsureUi()) return;
+
+            SetIcon(item.GetIcon());
+            ShowSplitMode(inventory, item, keepValue: false);
         }
 
+        private void ShowSplitMode(Inventory inventory, ItemDrop.ItemData item, bool keepValue)
+        {
+            bool toHand = Plugin.TakeToHand.Value;
+            int previous = Value;
+
+            _title.text = $"{Localize(item.m_shared.m_name)} x{item.m_stack}";
+            _mode.gameObject.SetActive(true);
+            _modeLabel.text = toHand ? "Mode: take 1/N to hand" : "Mode: split into stacks";
+            _okLabel.text = toHand ? "Take" : "Split";
+            _cancelLabel.text = "Cancel";
+            _stillValid = () => inventory.ContainsItem(item) && SplitLogic.CanSplit(item);
+            _onCancel = Close;
+            _onMode = () =>
+            {
+                Plugin.TakeToHand.Value = !Plugin.TakeToHand.Value;
+                ShowSplitMode(inventory, item, keepValue: true);
+            };
+
+            int max = toHand ? item.m_stack : SplitLogic.MaxStacks(inventory, item);
+            if (max < 2)
+            {
+                SetSlider(0, 0, 0, visible: false);
+                _describe = _ => "No free slots to split into";
+                _onOk = null;
+                SetOkEnabled(false);
+            }
+            else
+            {
+                SetSlider(2, max, keepValue ? previous : 2, visible: true);
+                _describe = n => toHand
+                    ? $"Take 1/{n}: {item.m_stack / n} to your hand"
+                    : SplitLogic.Preview(item.m_stack, n);
+                _onOk = n =>
+                {
+                    Close();
+                    if (toHand) TakeToHand(inventory, item, n);
+                    else SplitStack(inventory, item, n);
+                };
+                SetOkEnabled(true);
+            }
+
+            Show();
+        }
+
+        private static void SplitStack(Inventory inventory, ItemDrop.ItemData item, int n)
+        {
+            int made = SplitLogic.Split(inventory, item, n);
+            if (made < n) ShowMessage($"Only room for {made} stacks");
+        }
+
+        /// <summary>Picks up 1/N of the stack on the cursor, like Valheim's own split.</summary>
+        private static void TakeToHand(Inventory inventory, ItemDrop.ItemData item, int n)
+        {
+            var gui = InventoryGui.instance;
+            int amount = item.m_stack / n;
+            if (gui == null || amount < 1) return;
+            gui.SetupDragItem(item, inventory, amount);
+        }
+
+        // ------------------------------------------------------------------ take 1/N of a chest
+
         /// <summary>
-        /// Opens the picker to take 1/N of everything in the open chest. If this chest has an
-        /// unfinished share, the picker also offers to resume it.
+        /// Opens the dialog for Take 1/N of the open chest. If this chest has an unfinished share,
+        /// it first offers to resume it, with "New share" to start over instead.
         /// </summary>
         public void OpenTakeShare(Container container, Inventory player)
         {
-            Open(
-                title: "Take a share",
-                header: () => "Take 1/N of everything in this chest.\nHow many people are sharing?",
-                max: () => 99,
-                preview: n => $"You take 1/{n} of each item type (rounded down)",
-                onPick: n => ShowMessage(ShareLogic.StartShare(container, player, n)),
-                stillValid: () => InventoryGui.instance != null && InventoryGui.instance.m_currentContainer != null
-                                  && InventoryGui.instance.m_currentContainer == container,
-                extraLabel: () =>
-                {
-                    var plan = ShareLogic.PlanFor(container);
-                    return plan == null ? null : $"Resume share: {ShareLogic.DescribeOwed(plan)}";
-                },
-                onExtra: () => ShowMessage(ShareLogic.Resume(container, player)));
+            if (!EnsureUi()) return;
+
+            Piece piece = container.GetComponent<Piece>();
+            SetIcon(piece != null ? piece.m_icon : null);
+
+            if (ShareLogic.PlanFor(container) != null) ShowResumeMode(container, player);
+            else ShowShareMode(container, player);
         }
 
-        private void Open(string title, Func<string> header, Func<int> max, Func<int, string> preview,
-            Action<int> onPick, Func<bool> stillValid, Func<string> extraLabel = null, Action onExtra = null)
+        private void ShowShareMode(Container container, Inventory player)
         {
-            _extraLabel = extraLabel;
-            _onExtra = onExtra;
-            _title = title;
-            _header = header;
-            _max = max;
-            _preview = preview;
-            _onPick = onPick;
-            _stillValid = stillValid;
-            _customText = "";
-            _focusText = true;
-            IsOpen = true;
-            _openedFrame = Time.frameCount;
+            _title.text = "Take 1/N of this chest";
+            _mode.gameObject.SetActive(false);
+            _okLabel.text = "Take";
+            _cancelLabel.text = "Cancel";
+            _stillValid = () => IsCurrentContainer(container);
+            _onCancel = Close;
+            _onMode = null;
 
-            float scale = Scale();
-            Vector3 mouse = BepInEx.UnityInput.Current.mousePosition;
-            _rect = new Rect(mouse.x / scale + 12f, (Screen.height - mouse.y) / scale, BaseWidth, 0f);
+            SetSlider(2, Plugin.MaxSharePeople.Value, 2, visible: true);
+            _describe = n => $"Your 1/{n} of each item type";
+            _onOk = n =>
+            {
+                Close();
+                ShowMessage(ShareLogic.StartShare(container, player, n));
+            };
+            SetOkEnabled(true);
+            Show();
         }
+
+        private void ShowResumeMode(Container container, Inventory player)
+        {
+            ShareLogic.SharePlan plan = ShareLogic.PlanFor(container);
+            _title.text = "Resume share";
+            _mode.gameObject.SetActive(false);
+            _okLabel.text = "Resume";
+            _cancelLabel.text = "New share";
+            _stillValid = () => IsCurrentContainer(container);
+            _onCancel = () => ShowShareMode(container, player);
+            _onMode = null;
+
+            SetSlider(0, 0, 0, visible: false);
+            _describe = _ => $"Still owed: {ShareLogic.DescribeOwed(plan)}";
+            _onOk = _ =>
+            {
+                Close();
+                ShowMessage(ShareLogic.Resume(container, player));
+            };
+            SetOkEnabled(true);
+            Show();
+        }
+
+        private static bool IsCurrentContainer(Container container) =>
+            InventoryGui.instance != null && InventoryGui.instance.m_currentContainer == container;
+
+        // ------------------------------------------------------------------ dialog plumbing
 
         public void Close()
         {
-            IsOpen = false;
-            _onPick = null;
+            if (_root != null) _root.SetActive(false);
+            _onOk = null;
+            _onCancel = null;
+            _onMode = null;
             _stillValid = null;
-            _extraLabel = null;
-            _onExtra = null;
         }
+
+        private void Show()
+        {
+            _typed = "";
+            _openedFrame = Time.frameCount;
+            _root.transform.SetAsLastSibling();
+            _root.SetActive(true);
+            UpdateText();
+        }
+
+        private void SetSlider(int min, int max, int value, bool visible)
+        {
+            _slider.gameObject.SetActive(visible);
+            if (!visible) return;
+            _slider.wholeNumbers = true;
+            _slider.minValue = min;
+            _slider.maxValue = max;
+            _slider.SetValueWithoutNotify(Mathf.Clamp(value, min, max));
+        }
+
+        private void SetOkEnabled(bool enabled)
+        {
+            _okEnabled = enabled;
+            _ok.interactable = enabled;
+        }
+
+        private void SetIcon(Sprite sprite)
+        {
+            _icon.sprite = sprite;
+            _icon.enabled = sprite != null;
+        }
+
+        private int Value => _slider != null ? Mathf.RoundToInt(_slider.value) : 0;
+
+        private void UpdateText()
+        {
+            if (_describe != null) _amount.text = _describe(Value);
+        }
+
+        private void Ok()
+        {
+            if (_okEnabled) _onOk?.Invoke(Value);
+        }
+
+        private void Cancel() => _onCancel?.Invoke();
 
         private void Update()
         {
             if (!IsOpen) return;
 
-            if (!InventoryGui.IsVisible()
-                || !_stillValid()
-                || BepInEx.UnityInput.Current.GetKeyDown(KeyCode.Escape))
+            if (!InventoryGui.IsVisible() || _stillValid == null || !_stillValid())
             {
                 Close();
-            }
-        }
-
-        private void OnGUI()
-        {
-            if (!IsOpen) return;
-
-            float scale = Scale();
-            GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
-
-            // Close when clicking outside the window. Ignore the click that opened the menu,
-            // which can reach OnGUI in the same or the next frame.
-            Event e = Event.current;
-            if (e.type == EventType.MouseDown && Time.frameCount > _openedFrame + 1
-                && !_rect.Contains(e.mousePosition))
-            {
-                Close();
-                e.Use();
                 return;
             }
 
-            _rect = GUILayout.Window(WindowId, _rect, DrawWindow, _title, GUILayout.Width(BaseWidth));
-            _rect = ClampToScreen(_rect, scale);
+            // Ignore keys from the frame the dialog opened in.
+            if (Time.frameCount <= _openedFrame) return;
+
+            if (ZInput.GetKeyDown(KeyCode.Escape)) { Close(); return; }
+            if (ZInput.GetKeyDown(KeyCode.Return) || ZInput.GetKeyDown(KeyCode.KeypadEnter)) { Ok(); return; }
+
+            if (!_slider.gameObject.activeInHierarchy) return;
+
+            if (ZInput.GetKeyDown(KeyCode.LeftArrow)) _slider.value = Mathf.Max(_slider.minValue, _slider.value - 1);
+            if (ZInput.GetKeyDown(KeyCode.RightArrow)) _slider.value = Mathf.Min(_slider.maxValue, _slider.value + 1);
+
+            // Type a number, like Valheim's own split dialog.
+            for (int i = 0; i < 10; i++)
+            {
+                if (!ZInput.GetKeyDown(KeyCode.Alpha0 + i) && !ZInput.GetKeyDown(KeyCode.Keypad0 + i)) continue;
+
+                if (Time.unscaledTime - _lastTyped > TypingTimeoutSeconds) _typed = "";
+                _lastTyped = Time.unscaledTime;
+                _typed += i;
+                if (int.TryParse(_typed, out int n))
+                    _slider.value = Mathf.Clamp(n, _slider.minValue, _slider.maxValue);
+            }
         }
 
-        private void DrawWindow(int id)
+        /// <summary>Builds our dialog by copying Valheim's split dialog the first time it is needed.</summary>
+        private bool EnsureUi()
         {
-            if (!IsOpen) return;
+            if (_root != null) return true;
 
-            int max = _max();
-            // Optional action shown above the number buttons (e.g. "Resume share").
-            string extra = _extraLabel?.Invoke();
-            bool extraClicked = !string.IsNullOrEmpty(extra) && GUILayout.Button(extra);
-
-            GUILayout.Label(_header());
-
-            if (max < 2)
+            var gui = InventoryGui.instance;
+            SplitDialog source = gui != null ? gui.m_splitDialog : null;
+            if (source == null)
             {
-                GUILayout.Label("No free slots to split into.");
-                if (GUILayout.Button("Close")) Close();
-                else if (extraClicked) { var act = _onExtra; Close(); act?.Invoke(); }
-                return;
+                Plugin.LogWarning("Valheim's split dialog not found; cannot show the ItemSplitter dialog");
+                return false;
             }
 
-            int chosen = 0;
+            _root = Instantiate(source.gameObject, source.transform.parent);
+            _root.name = "ItemSplitter_Dialog";
+            _root.SetActive(false);
 
-            int quickMax = Mathf.Min(max, Plugin.MaxQuickButtons.Value);
-            for (int start = 2; start <= quickMax; start += ButtonsPerRow)
+            // Take the references from the copy, then remove the game's logic from it.
+            SplitDialog copy = _root.GetComponent<SplitDialog>();
+            _slider = copy.m_splitSlider;
+            _amount = copy.m_splitAmount;
+            _title = copy.m_splitIconName;
+            _icon = copy.m_splitIcon;
+            _ok = copy.m_splitOkButton;
+            _cancel = copy.m_splitCancelButton;
+            RectTransform panel = copy.m_panel;
+            if (copy.m_panelNormalPosition != null) panel.anchoredPosition = copy.m_panelNormalPosition.anchoredPosition;
+            DestroyImmediate(copy);
+
+            foreach (Component c in _root.GetComponentsInChildren<Component>(true))
             {
-                GUILayout.BeginHorizontal();
-                for (int k = start; k < start + ButtonsPerRow && k <= quickMax; k++)
-                {
-                    if (GUILayout.Button(new GUIContent(k.ToString(), _preview(k))))
-                        chosen = k;
-                }
-                GUILayout.EndHorizontal();
+                if (c != null && c.GetType().Name == "Localize") DestroyImmediate(c);
             }
 
-            GUILayout.Space(4f);
-            GUILayout.BeginHorizontal();
-            GUILayout.Label($"Custom (2-{max}):", GUILayout.ExpandWidth(false));
-            GUI.SetNextControlName("ItemSplitterCustom");
-            _customText = GUILayout.TextField(_customText, 4, GUILayout.Width(50f));
-            bool enter = Event.current.type == EventType.KeyDown
-                         && (Event.current.keyCode == KeyCode.Return || Event.current.keyCode == KeyCode.KeypadEnter);
-            bool valid = int.TryParse(_customText, out int custom) && custom >= 2 && custom <= max;
-            GUI.enabled = valid;
-            if (GUILayout.Button("OK") || (enter && valid))
-                chosen = custom;
-            GUI.enabled = true;
-            GUILayout.EndHorizontal();
+            _slider.onValueChanged = new Slider.SliderEvent();
+            _slider.onValueChanged.AddListener(_ => UpdateText());
 
-            if (_focusText)
+            _ok.onClick = new Button.ButtonClickedEvent();
+            _ok.onClick.AddListener(Ok);
+            _cancel.onClick = new Button.ButtonClickedEvent();
+            _cancel.onClick.AddListener(Cancel);
+
+            // Mode toggle: a copy of the Cancel button, just under the panel.
+            GameObject modeGo = Instantiate(_cancel.gameObject, panel);
+            modeGo.name = "ItemSplitter_Mode";
+            foreach (Component c in modeGo.GetComponentsInChildren<Component>(true))
             {
-                GUI.FocusControl("ItemSplitterCustom");
-                _focusText = false;
+                if (c != null && c.GetType().Name == "UIGamePad") DestroyImmediate(c);
             }
+            var modeRt = (RectTransform)modeGo.transform;
+            var cancelRt = (RectTransform)_cancel.transform;
+            modeRt.anchorMin = modeRt.anchorMax = new Vector2(0.5f, 0f);
+            modeRt.pivot = new Vector2(0.5f, 1f);
+            modeRt.sizeDelta = new Vector2(Mathf.Max(cancelRt.rect.width * 2f, 220f), cancelRt.rect.height);
+            modeRt.anchoredPosition = new Vector2(0f, -6f);
+            _mode = modeGo.GetComponent<Button>();
+            _mode.onClick = new Button.ButtonClickedEvent();
+            _mode.onClick.AddListener(() => _onMode?.Invoke());
 
-            string tip = GUI.tooltip;
-            if (string.IsNullOrEmpty(tip) && valid) tip = _preview(custom);
-            GUILayout.Label(string.IsNullOrEmpty(tip) ? " " : tip);
-
-            if (GUILayout.Button("Cancel")) Close();
-
-            // Act after the layout is complete so IMGUI groups stay balanced.
-            if (extraClicked)
-            {
-                var act = _onExtra;
-                Close();
-                act?.Invoke();
-            }
-            else if (chosen >= 2)
-            {
-                var pick = _onPick;
-                Close();
-                pick?.Invoke(chosen);
-            }
+            _okLabel = _ok.GetComponentInChildren<TMP_Text>(true);
+            _cancelLabel = _cancel.GetComponentInChildren<TMP_Text>(true);
+            _modeLabel = _mode.GetComponentInChildren<TMP_Text>(true);
+            return true;
         }
 
         private static string Localize(string token) =>
@@ -212,21 +337,6 @@ namespace ItemSplitter
         {
             if (!string.IsNullOrEmpty(msg) && Player.m_localPlayer != null)
                 Player.m_localPlayer.Message(MessageHud.MessageType.Center, msg);
-        }
-
-        private static float Scale()
-        {
-            float s = Plugin.UiScale.Value;
-            if (s <= 0f) s = Mathf.Max(1f, Screen.height / 1080f);
-            return s;
-        }
-
-        private static Rect ClampToScreen(Rect r, float scale)
-        {
-            float w = Screen.width / scale, h = Screen.height / scale;
-            r.x = Mathf.Clamp(r.x, 0f, Mathf.Max(0f, w - r.width));
-            r.y = Mathf.Clamp(r.y, 0f, Mathf.Max(0f, h - r.height));
-            return r;
         }
     }
 }
