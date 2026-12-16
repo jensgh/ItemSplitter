@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.2
 - Take 1/N is now resumable: if your inventory fills up, the message lists what you are still owed and
   "Resume share" takes only that, instead of sharing the chest again.
 
